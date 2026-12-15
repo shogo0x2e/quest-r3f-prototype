@@ -1,9 +1,13 @@
 import { Canvas } from '@react-three/fiber'
 import { XR } from '@react-three/xr'
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import { PrototypeScene } from './scene/PrototypeScene'
+import { PrototypeScene, type AppMode } from './scene/PrototypeScene'
 import { primeAudio } from './utils/sound'
 import { xrStore } from './xr/store'
+
+function getAppMode(pathname: string): AppMode {
+  return pathname === '/v2' || pathname.startsWith('/v2/') ? 'v2' : 'v1'
+}
 
 function useXRSessionActive(): boolean {
   return useSyncExternalStore(
@@ -16,6 +20,8 @@ function useXRSessionActive(): boolean {
 export function App() {
   const isInXR = useXRSessionActive()
   const [xrError, setXrError] = useState<string | null>(null)
+  const mode = getAppMode(window.location.pathname)
+  const v2Href = window.location.search ? `/v2${window.location.search}` : '/v2'
 
   const handleEnterAR = useCallback(async () => {
     primeAudio()
@@ -52,7 +58,7 @@ export function App() {
         camera={{ position: [0, 1.38, 0.58], fov: 55, near: 0.05, far: 40 }}
       >
         <XR store={xrStore}>
-          <PrototypeScene />
+          <PrototypeScene mode={mode} />
         </XR>
       </Canvas>
 
@@ -64,10 +70,29 @@ export function App() {
               <div>
                 <h1 className="entry-title">Quest R3F Prototype</h1>
                 <p className="entry-subtitle">
-                  WebXR Passthrough MVP — Ray / Poke / Grab
+                  {mode === 'v2'
+                    ? 'WebXR Passthrough — Multi-User Sync & 2-Point Colocation'
+                    : 'WebXR Passthrough MVP — Ray / Poke / Grab'}
                 </p>
               </div>
-              <div className="cta-group">
+              <div className="entry-actions">
+                <nav className="mode-switch" aria-label="Prototype mode">
+                  <a
+                    href="/v1"
+                    className={`mode-link${mode === 'v1' ? ' active' : ''}`}
+                    aria-current={mode === 'v1' ? 'page' : undefined}
+                  >
+                    v1 Solo (/v1)
+                  </a>
+                  <a
+                    href={v2Href}
+                    className={`mode-link${mode === 'v2' ? ' active' : ''}`}
+                    aria-current={mode === 'v2' ? 'page' : undefined}
+                  >
+                    v2 Shared (/v2)
+                  </a>
+                </nav>
+                <div className="cta-group">
                 <button
                   type="button"
                   className="cta-primary"
@@ -82,6 +107,7 @@ export function App() {
                 >
                   Enter VR
                 </button>
+                </div>
               </div>
             </div>
 

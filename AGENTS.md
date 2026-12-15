@@ -22,21 +22,30 @@ Meta Quest × React Three Fiber (WebXR) rapid prototyping MVP demonstrating thre
 
 ## Architecture & Key Files
 
+- `server/wsRelayPlugin.ts` — Vite dev/preview HTTP server plugin attaching a same-origin WebSocket relay at `/ws` (`?room=<name>`, sanitized `^[a-zA-Z0-9_-]{1,32}$`, default `'default'`). Leaves Vite HMR upgrades untouched, validates JSON messages, tracks authoritative room state and `cubeOwnerId`, and cleans up disconnected peers/empty rooms.
+- `src/net/protocol.ts` — Shared message/state schema (`RoomState`, `RoomAction`, `Peer`, `ClientMessage`, `ServerMessage`), `DEFAULT_CUBE_TRANSFORM`, `getRoomName`, and deterministic `applyRoomAction`.
+- `src/net/useSharedRoom.ts` — React hook connecting to `${ws|wss}://${location.host}/ws?room=...` with exponential backoff reconnect and seamless offline fallback. Keeps high-frequency `cubeTransform` and `peerPoses` in `useRef`s to avoid React re-renders during frame updates.
+- `src/xr/calibration.ts` — Pure `computeTwoPointAlignment(p1, p2)` rejecting horizontal XZ baselines `< 0.05` m, computing `origin = [p1.x, p1.y, p1.z]` and `yaw = Math.atan2(-(p2.z - p1.z), p2.x - p1.x)`, plus `ALIGNED_SCENE_OFFSET = [0.25, -0.95, 0.20]`.
+- `src/xr/inputPose.ts` — Helper extracting XR input pose (`index-finger-tip` joint for hands, `targetRaySpace` / `gripSpace` fallback for controllers).
 - `src/xr/store.ts` — `createXRStore` configured for `immersive-ar` passthrough, hand tracking (Ray / Touch-Poke / Grab), controllers, and `iwer` Meta Quest 3 desktop emulation.
-- `src/utils/sound.ts` — Zero-asset Web Audio API synthesizer (`playPokeSound`, `playRayChime`, `playGrabSound`).
+- `src/utils/sound.ts` — Zero-asset Web Audio API synthesizer (`playPokeSound`, `playRayChime`, `playGrabSound`, `playCalibrationSound`).
 - `src/scene/constants.ts` — Shared accent palette, cube size presets, and initial action labels.
-- `src/scene/PrototypeScene.tsx` — Scene layout, passthrough vs. desktop/VR backdrop, lighting, and discrete state coordination.
+- `src/scene/CalibrationRig.tsx` — Coordinate hierarchy `<group ref={calibrationRootRef}>` -> `<group ref={sceneRootRef}>` (`SceneRoot` contract: all synced object transforms and peer poses live strictly in `SceneRoot` local space), XR `select` capture with 500 ms grace period, live reticle, `P1`/baseline markers, and desktop 2-click fallback plane.
+- `src/scene/LocalPresence.tsx` — Converts local viewer + hand/controller poses into `SceneRoot` local coordinates and throttles `pose` broadcasts (~20 Hz).
+- `src/scene/RemotePeers.tsx` — Renders translucent head visors + hand orbs in `SceneRoot` local space with smooth per-frame interpolation (zero allocations).
+- `src/scene/PrototypeScene.tsx` — Routes by pathname between **Solo MVP (`/v1`, `/` default)** (zero WebSocket traffic, no `CalibrationRig`/`LocalPresence`/`RemotePeers`, clean `RayPanel` without Sync section) and **Shared + 2-Point Colocation (`/v2`, optional `?room=`)** (`useSharedRoom` + `useCalibration` + `SceneRoot` hierarchy).
+- `src/App.tsx` — `<Canvas>` + `<XR>` + minimal 2D entry UI (`Enter AR (Passthrough)` / `Enter VR`) with 1-tap `v1 Solo (/v1)` / `v2 Shared (/v2)` switcher links.
 - `src/scene/PokeButton.tsx` — Direct pushable button at arm's reach.
-- `src/scene/GrabbableCube.tsx` — `<Handle>`-wrapped directional cube at grab reach.
-- `src/scene/RayPanel.tsx` — `@react-three/uikit` spatial control panel at mid-range ray distance.
-- `src/App.tsx` — `<Canvas>` + `<XR>` + minimal 2D entry UI (`Enter AR (Passthrough)` / `Enter VR`).
-- `vite.config.ts` — Plain HTTP `localhost:5173` (no self-signed cert plugin) with `allowedHosts` for `*.trycloudflare.com` and optional `VITE_TUNNEL_HMR=1`.
+- `src/scene/GrabbableCube.tsx` — `<Handle>`-wrapped directional cube in `SceneRoot` space with ownership locking, ~30 Hz transform broadcast, and smooth remote `lerp`/`slerp`.
+- `src/scene/RayPanel.tsx` — `@react-three/uikit` spatial control panel with Sync & Colocation controls.
+- `vite.config.ts` — Plain HTTP `localhost:5173` (no self-signed cert plugin) with `wsRelayPlugin()`, `allowedHosts` for `*.trycloudflare.com`, and optional `VITE_TUNNEL_HMR=1`.
 
 ## Verification Commands
 
 ```sh
 npm run typecheck   # tsc --noEmit (must exit 0)
 npm run build       # vite build (must exit 0)
+npm test            # tsx --test tests/*.test.ts (must exit 0)
 npm run dev         # Local HTTP dev server + iwer desktop emulator
 npm run dev:tunnel  # Vite bound to --host with HMR clientPort=443 for Quick Tunnel
 npm run tunnel      # Separate cloudflared Quick Tunnel process (keeps URL stable)

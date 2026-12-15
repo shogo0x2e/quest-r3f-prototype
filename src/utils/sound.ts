@@ -103,3 +103,55 @@ export function playGrabSound(grabbed: boolean): void {
   osc.start(now)
   osc.stop(now + 0.07)
 }
+
+/**
+ * Spatial calibration feedback cues for P1, completion, and too-close error.
+ */
+export function playCalibrationSound(step: 'p1' | 'complete' | 'error'): void {
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+
+  if (step === 'p1') {
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(560, now)
+    osc.frequency.exponentialRampToValueAtTime(740, now + 0.08)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.008)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.12)
+    return
+  }
+
+  if (step === 'complete') {
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(523.25, now)
+    osc.frequency.setValueAtTime(659.25, now + 0.07)
+    osc.frequency.setValueAtTime(783.99, now + 0.14)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.29)
+    return
+  }
+
+  osc.type = 'sawtooth'
+  osc.frequency.setValueAtTime(240, now)
+  osc.frequency.exponentialRampToValueAtTime(150, now + 0.16)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.14, now + 0.01)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(now)
+  osc.stop(now + 0.19)
+}
