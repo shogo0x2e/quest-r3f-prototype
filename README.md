@@ -18,9 +18,10 @@ Meta Quest × React Three Fiber (WebXR) による、**Mac 完結・ビルド待�
 3. **Grab（直接掴み・回転 — `src/scene/GrabbableCube.tsx`）**
    - `@react-three/handle` の `<Handle>` でラップしたキューブを、素手（ピンチ）またはコントローラー（グリップ）で掴んで自由な位置移動・回転ができます。
    - どの向きに回転しているか一目で分かるよう、前面インジケータと立体フレーム付きのパーツ構成にしています。他ピアが掴んでいる間はロック＆オーナーカラー発光で排他制御されます。
-4. **マルチユーザー同期 & 2点コロケーション（`server/wsRelayPlugin.ts`, `src/scene/CalibrationRig.tsx`）**
+4. **マルチユーザー同期 & 2点コロケーション（`server/wsRelayPlugin.ts`, `src/scene/CalibrationRig.tsx`, `src/xr/persistentAnchor.ts`）**
    - Vite サーバーに組み込まれた同一オリジン WebSocket リレー（`/ws?room=<name>`）により、別サーバーなしで共有状態・キューブ姿勢・相手ヘッドセット/手アバターを同期します。
    - 2台の Quest で机の角など現実空間の2点（`P1`, `P2`）を順にタップすることで、同じ物理位置にオブジェクトと相手アバターが重なるよう座標系を合わせられます。
+   - `/v2` では **WebXR Persistent Anchors**（`XRAnchor` + `localStorage`）に対応しており、同じ部屋で Quest を外して被り直した場合やブラウザを再読み込みした場合でもキャリブレーションを自動復元します（`Reset Align` で保存済みアンカーも削除されます）。
 
 ## 技術スタックと設計制約
 
@@ -78,7 +79,7 @@ Quest のブラウザでターミナル 1 の `https://xxxx.trycloudflare.com` �
    - RayPanel の **2-Point Align** を押します（誤タップ防止のため 0.5 秒の猶予後に有効になります）。
    - `Step 1/2: Touch P1 & pinch/trigger` が表示されたら、人差し指先（ハンドトラッキング時はピンチ、コントローラー時はトリガー）を **P1** に合わせて確定します。
    - `Step 2/2: Touch P2 & pinch/trigger` が表示されたら、同じように **P2** を確定します。
-4. **コロケーション完了**: パネルが `Aligned (X.XXm)` になり、机上に同じ空間座標で Button / Cube / Panel と相手のアバター（半透明バイザー＋手オーブ）が重なります。やり直す場合は **Reset Align** を押します。
+4. **コロケーション完了**: パネルが `Aligned (X.XXm · Anchored)`（非対応環境では `Aligned (X.XXm · Session)` / `Aligned (X.XXm)`）になり、机上に同じ空間座標で Button / Cube / Panel と相手のアバター（半透明バイザー＋手オーブ）が重なります。WebXR Persistent Anchor が有効な環境ではハンドルが `localStorage` に保存されるため、同じ部屋で HMD を外して被り直したりページをリロードして AR に再入室したりしても自動的に再アライメントされます。やり直す場合は **Reset Align** を押してください（保存済みアンカーもクリアされます）。
 
 ### 3. Meta Quest USB + ADB デバッグ
 

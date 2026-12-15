@@ -6,6 +6,9 @@ import { createXRStore } from '@react-three/xr'
  * and automatic Meta Quest 3 desktop emulation (`iwer`) on localhost.
  */
 export const xrStore = createXRStore({
+  // Request WebXR anchors as an optional feature (never requiredFeatures) so
+  // Desktop Chrome / iwer / browsers without anchor support still enter AR/VR cleanly.
+  anchors: true,
   emulate: {
     type: 'metaQuest3',
   },
